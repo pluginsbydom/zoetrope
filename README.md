@@ -26,7 +26,18 @@ Every lane also has a rate (1/32 to 4 bars), a smoothing time, a frequency band 
 
 There are three factory banks: Glitch reel, Motion and Transitions. Save and Load write `.zoetrope` files, which are plain JSON, to `Documents/Zoetrope`.
 
-## Build, test, install
+## Install
+
+Run `dist\Zoetrope-<version>-Setup.exe`. It asks whether to install for all users or just you:
+
+- **All users** (needs admin) puts the VST3 in `C:\Program Files\Common Files\VST3`, where FL Studio already looks.
+- **Just me** puts it in `%LOCALAPPDATA%\Programs\Common\VST3`. Add that folder to FL Studio's plugin search paths.
+
+The standalone app is optional. Then, in FL Studio, open Options > Manage plugins and click Find installed plugins. Uninstall from Windows Settings > Apps.
+
+`scripts\make-installer.ps1` builds, tests and packages a new installer. It needs Inno Setup 6.6 or later, either installed or in the workspace's `..\.tools\innosetup7`. `installer\make-art.ps1` redraws the wizard art.
+
+## Build and test
 
 Windows needs Visual Studio 2022 Build Tools with the C++ workload. Run these from this folder:
 
