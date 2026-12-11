@@ -1,7 +1,7 @@
 #pragma once
 #include <JuceHeader.h>
 #include <array>
-#include <optional>
+#include <memory>
 #include <vector>
 
 // The whole document. Everything here is plain fixed-size data, so the audio thread can copy a Bank without allocating.
@@ -65,10 +65,10 @@ struct Bank
 
 Lane defaultLane (LaneId);
 Scene emptyScene (const juce::String& name);
-Bank emptyBank();
+std::unique_ptr<Bank> emptyBank();
 
 juce::String toJson (const Bank&);
-std::optional<Bank> bankFromJson (const juce::String&); // clamps every value; nullopt if it is not a bank
+std::unique_ptr<Bank> bankFromJson (const juce::String&); // clamps every value; nullptr if it is not a bank
 
 // ---- Tables the engine and the editor both read ----
 

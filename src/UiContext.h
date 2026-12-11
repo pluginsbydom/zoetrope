@@ -6,7 +6,7 @@ namespace zoe::ui
 {
 enum class Tool { point, step, ramp };
 
-// What every view of the editor shares. The bank is read from a mirror of the document that is
+// What every view of the editor shares. The bank is the document's latest snapshot, which is
 // replaced whole on every change, and written only through the document.
 class Context final : private juce::ChangeListener
 {
@@ -50,7 +50,7 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void reload();
 
-    std::unique_ptr<Bank> mirror = std::make_unique<Bank>();
+    std::shared_ptr<const Bank> mirror;
     int sceneIndex = 0;
     juce::ParameterAttachment sceneParameter;
     std::vector<std::function<void()>> watchers;

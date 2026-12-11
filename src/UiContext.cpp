@@ -12,7 +12,7 @@ Context::Context (Processor& p)
           changed();
       })
 {
-    *mirror = processor.document.snapshot();
+    mirror = processor.document.snapshot();
     processor.document.addChangeListener (this);
     sceneParameter.sendInitialUpdate();
     processor.engine.telemetry.scopeLane = static_cast<int> (lane());
@@ -68,7 +68,7 @@ void Context::changeListenerCallback (juce::ChangeBroadcaster*) { reload(); }
 
 void Context::reload()
 {
-    *mirror = processor.document.snapshot();
+    mirror = processor.document.snapshot();
     changed();
 }
 }

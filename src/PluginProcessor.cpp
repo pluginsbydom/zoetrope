@@ -38,7 +38,7 @@ Processor::Processor()
     for (size_t i = 0; i < numLanes; ++i)
         amountValues[i] = parameters.getRawParameterValue (ids::amount (static_cast<LaneId> (i)));
     document.onPublish = [this] (const Bank& bank) { engine.setBank (bank); };
-    engine.setBank (document.snapshot());
+    engine.setBank (*document.snapshot());
 }
 
 void Processor::prepareToPlay (double sampleRate, int maxBlock)
@@ -117,7 +117,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer
 void Processor::getStateInformation (juce::MemoryBlock& out)
 {
     auto state = parameters.copyState();
-    state.setProperty ("bank", toJson (document.snapshot()), nullptr);
+    state.setProperty ("bank", toJson (*document.snapshot()), nullptr);
     state.setProperty ("bankName", document.bankName(), nullptr);
     if (const auto xml = state.createXml())
         copyXmlToBinary (*xml, out);

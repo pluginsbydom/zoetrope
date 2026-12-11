@@ -125,11 +125,11 @@ Scene emptyScene (const juce::String& name)
     return scene;
 }
 
-Bank emptyBank()
+std::unique_ptr<Bank> emptyBank()
 {
-    Bank bank;
+    auto bank = std::make_unique<Bank>();
     for (size_t i = 0; i < numScenes; ++i)
-        bank.scenes[i] = emptyScene ("Scene " + juce::String (static_cast<int> (i) + 1));
+        bank->scenes[i] = emptyScene ("Scene " + juce::String (static_cast<int> (i) + 1));
     return bank;
 }
 
@@ -234,18 +234,18 @@ juce::String toJson (const Bank& bank)
     return juce::JSON::toString (root, true);
 }
 
-std::optional<Bank> bankFromJson (const juce::String& text)
+std::unique_ptr<Bank> bankFromJson (const juce::String& text)
 {
     const auto root = juce::JSON::parse (text);
     const auto* scenes = root["scenes"].getArray();
     if (scenes == nullptr || ! root.hasProperty ("zoetrope"))
-        return std::nullopt;
+        return nullptr;
 
     auto bank = emptyBank();
     for (int n = 0; n < juce::jmin (numScenes, scenes->size()); ++n)
     {
         const auto& o = scenes->getReference (n);
-        auto& scene = bank.scenes[static_cast<size_t> (n)];
+        auto& scene = bank->scenes[static_cast<size_t> (n)];
         if (o["name"].isString())
             scene.setName (o["name"].toString());
         for (size_t i = 0; i < numLanes; ++i)

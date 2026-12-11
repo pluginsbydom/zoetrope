@@ -180,7 +180,7 @@ void Header::save()
                               if (safe == nullptr || fc.getResult() == juce::File())
                                   return;
                               const auto file = fc.getResult().withFileExtension ("zoetrope");
-                              if (file.replaceWithText (toJson (ui.processor.document.snapshot())))
+                              if (file.replaceWithText (toJson (*ui.processor.document.snapshot())))
                                   ui.say ("Saved " + file.getFileName());
                               else
                                   ui.say ("Could not write " + file.getFileName());
@@ -197,7 +197,7 @@ void Header::load()
                               const auto file = fc.getResult();
                               if (safe == nullptr || file == juce::File())
                                   return;
-                              const auto loaded = file.getSize() < 8 * 1024 * 1024 ? bankFromJson (file.loadFileAsString()) : std::nullopt;
+                              const auto loaded = file.getSize() < 8 * 1024 * 1024 ? bankFromJson (file.loadFileAsString()) : nullptr;
                               if (! loaded)
                               {
                                   ui.say (file.getFileName() + " is not a Zoetrope bank");

@@ -26,12 +26,12 @@ Curve lateRamp (float from, float before, float to, float bend = 0) { return Cur
 
 struct SceneMaker
 {
-    Scene scene;
-    explicit SceneMaker (const char* name) : scene (emptyScene (name)) {}
+    std::shared_ptr<Scene> scene; // on the heap: twelve scenes in one list would overflow a host thread's stack
+    explicit SceneMaker (const char* name) : scene (std::make_shared<Scene> (emptyScene (name))) {}
 
     SceneMaker& lane (LaneId id, const char* rate, Curve curve, std::array<float, numKnobs> knobs, int mode = 0)
     {
-        auto& l = scene.lanes[static_cast<size_t> (id)];
+        auto& l = scene->lanes[static_cast<size_t> (id)];
         l.on = true;
         l.rate = indexOf (rates(), rate);
         l.curve = curve;
@@ -41,8 +41,8 @@ struct SceneMaker
     }
     SceneMaker& band (LaneId id, float low, float high)
     {
-        scene.lanes[static_cast<size_t> (id)].bandLow = low;
-        scene.lanes[static_cast<size_t> (id)].bandHigh = high;
+        scene->lanes[static_cast<size_t> (id)].bandLow = low;
+        scene->lanes[static_cast<size_t> (id)].bandHigh = high;
         return *this;
     }
 };
@@ -52,7 +52,7 @@ void fill (Bank& bank, std::initializer_list<SceneMaker> scenes)
 {
     jassert (scenes.size() == numScenes);
     for (size_t i = 0; i < numScenes; ++i)
-        bank.scenes[i] = (scenes.begin() + i)->scene;
+        bank.scenes[i] = *(scenes.begin() + i)->scene;
 }
 
 constexpr int snapped = 0, gliding = 1;

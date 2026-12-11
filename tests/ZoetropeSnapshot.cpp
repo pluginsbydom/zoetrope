@@ -24,7 +24,7 @@ float drums (float phase)
 void fakeTelemetry (Processor& p, LaneId scoped, int sounding, int held)
 {
     auto& t = p.engine.telemetry;
-    const auto bank = p.document.snapshot();
+    const auto bank = *p.document.snapshot();
     const auto& lane = bank.scenes[static_cast<size_t> (juce::jmax (0, sounding))].lanes[static_cast<size_t> (scoped)];
     for (size_t i = 0; i < Telemetry::bins; ++i)
     {

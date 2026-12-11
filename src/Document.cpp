@@ -2,9 +2,15 @@
 
 namespace zoe
 {
-namespace { constexpr size_t maxUndo = 60; }
+namespace { constexpr size_t maxUndo = 100; }
 
-Bank Document::snapshot() const
+Document::Document()
+    : bank (std::make_shared<const Bank> (factoryBanks().front().bank)),
+      name (factoryBanks().front().name)
+{
+}
+
+Document::Snapshot Document::snapshot() const
 {
     const juce::ScopedLock guard (lock);
     return bank;
@@ -28,13 +34,13 @@ bool Document::canRedo() const
     return ! future.empty();
 }
 
-void Document::set (const Bank& next)
+void Document::set (Snapshot next)
 {
     {
         const juce::ScopedLock guard (lock);
-        bank = next;
+        bank = std::move (next);
         if (onPublish)
-            onPublish (bank);
+            onPublish (*bank);
     }
     sendChangeMessage();
 }
@@ -52,14 +58,14 @@ void Document::replace (const Bank& next, const juce::String& newName, bool undo
             future.clear();
         }
     }
-    set (next);
+    set (std::make_shared<const Bank> (next));
 }
 
 void Document::beginGesture()
 {
     const juce::ScopedLock guard (lock);
     future.clear();
-    if (! past.empty() && past.back() == bank)
+    if (! past.empty() && *past.back() == *bank)
         return;
     past.push_back (bank);
     if (past.size() > maxUndo)
@@ -68,24 +74,24 @@ void Document::beginGesture()
 
 void Document::edit (const std::function<void (Bank&)>& change)
 {
-    const auto next = std::make_unique<Bank> (snapshot());
+    auto next = std::make_shared<Bank> (*snapshot());
     change (*next);
-    set (*next);
+    set (std::move (next));
 }
 
-void Document::travel (std::vector<Bank>& from, std::vector<Bank>& to)
+void Document::travel (std::vector<Snapshot>& from, std::vector<Snapshot>& to)
 {
-    std::unique_ptr<Bank> target;
+    Snapshot target;
     {
         const juce::ScopedLock guard (lock);
-        while (! from.empty() && from.back() == bank) // a gesture that changed nothing
+        while (! from.empty() && *from.back() == *bank) // a gesture that changed nothing
             from.pop_back();
         if (from.empty())
             return;
-        target = std::make_unique<Bank> (from.back());
+        target = from.back();
         from.pop_back();
         to.push_back (bank);
     }
-    set (*target);
+    set (std::move (target));
 }
 }

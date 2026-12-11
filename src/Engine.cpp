@@ -81,7 +81,7 @@ struct Engine::Impl
     bool prepared = false;
 
     juce::SpinLock bankLock;
-    std::unique_ptr<Bank> pending = std::make_unique<Bank> (emptyBank()), live = std::make_unique<Bank> (emptyBank());
+    std::unique_ptr<Bank> pending = emptyBank(), live = emptyBank();
     bool dirty = false;
 
     std::array<LaneSlot, numLanes> lanes;

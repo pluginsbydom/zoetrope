@@ -1,6 +1,7 @@
 #include "../src/PluginProcessor.h"
 #include <cmath>
 #include <iostream>
+#include <windows.h>
 
 using namespace zoe;
 
@@ -134,15 +135,15 @@ void testJson()
     for (const auto& factory : factoryBanks())
     {
         const auto back = bankFromJson (toJson (factory.bank));
-        check (back.has_value() && *back == factory.bank, juce::String ("JSON round trip of ") + factory.name);
+        check (back != nullptr && *back == factory.bank, juce::String ("JSON round trip of ") + factory.name);
     }
 
     for (const auto* junk : { "", "not json", "{}", "[]", "{\"zoetrope\":1}", "{\"scenes\":[]}", "{\"zoetrope\":1,\"scenes\":7}" })
-        check (! bankFromJson (junk).has_value(), juce::String ("rejects junk: ") + junk);
+        check (bankFromJson (junk) == nullptr, juce::String ("rejects junk: ") + junk);
 
     auto wild = bankFromJson (R"({"zoetrope":1,"scenes":[{"name":"Wild","lanes":{"filter":{"on":true,"mode":42,"rate":"bogus","smooth":-3,
         "low":5,"high":1e9,"knobs":[1e9,-5,500],"curve":[[-1,2,0],[0.5,0.5,9],[2,-1,0]]}}}]})");
-    check (wild.has_value(), "parses a bank with out-of-range values");
+    check (wild != nullptr, "parses a bank with out-of-range values");
     if (wild)
     {
         const auto& f = lane (*wild, 0, LaneId::filter);
@@ -170,7 +171,7 @@ void testBypass()
     for (const auto rate : { 44100.0, 48000.0, 96000.0 })
         for (const auto block : { 1, 64, 512, 4097 })
         {
-            Rig rig (emptyBank(), rate, block);
+            Rig rig (*emptyBank(), rate, block);
             const auto input = noise (static_cast<int> (rate * 0.5), 0.5f, block);
             auto output = input;
             rig.run (output, block);
@@ -181,7 +182,8 @@ void testBypass()
 
 void testVolumePulse()
 {
-    auto bank = emptyBank();
+    const auto owned = emptyBank();
+    auto& bank = *owned;
     auto& v = lane (bank, 0, LaneId::volume);
     v.on = true;
     v.rate = rateIndex ("1/4");
@@ -206,7 +208,8 @@ void testVolumePulse()
 
 void testStutterRepeats()
 {
-    auto bank = emptyBank();
+    const auto owned = emptyBank();
+    auto& bank = *owned;
     auto& s = lane (bank, 0, LaneId::stutter);
     s.on = true;
     s.rate = rateIndex ("1 bar");
@@ -248,7 +251,8 @@ void testStutterRollsDoNotClick()
 {
     for (const auto mode : { 0, 1 })
     {
-        auto bank = emptyBank();
+        const auto owned = emptyBank();
+        auto& bank = *owned;
         auto& s = lane (bank, 0, LaneId::stutter);
         s.on = true;
         s.mode = mode;
@@ -273,7 +277,8 @@ int zeroCrossings (const Signal& s, int from, int to)
 
 void testHalfSpeed()
 {
-    auto bank = emptyBank();
+    const auto owned = emptyBank();
+    auto& bank = *owned;
     auto& t = lane (bank, 0, LaneId::time);
     t.on = true;
     t.rate = rateIndex ("1 bar");
@@ -290,7 +295,8 @@ void testHalfSpeed()
 
 void testBand()
 {
-    auto bank = emptyBank();
+    const auto owned = emptyBank();
+    auto& bank = *owned;
     auto& v = lane (bank, 0, LaneId::volume);
     v.on = true;
     v.curve = flat (0.0f); // mutes whatever it touches
@@ -309,7 +315,8 @@ void testBand()
 
 void testKeysOnly()
 {
-    auto bank = emptyBank();
+    const auto owned = emptyBank();
+    auto& bank = *owned;
     auto& v = lane (bank, 0, LaneId::volume);
     v.on = true;
     v.curve = flat (0.0f); // engaged means silent
@@ -352,7 +359,8 @@ void testKeysOnly()
 
 void testSpaceTail()
 {
-    auto bank = emptyBank();
+    const auto owned = emptyBank();
+    auto& bank = *owned;
     auto& s = lane (bank, 0, LaneId::space);
     s.on = true;
     s.curve = flat (1.0f);
@@ -434,7 +442,8 @@ void testSceneChangesDoNotClick()
 
 void testRealTime()
 {
-    auto bank = emptyBank();
+    const auto owned = emptyBank();
+    auto& bank = *owned;
     auto& scene = bank.scenes[0];
     for (auto& l : scene.lanes)
         l.on = true;
@@ -454,8 +463,45 @@ void testRealTime()
 }
 }
 
+// ---- The plugin on a host's thread ----
+
+// Hosts create plugins and save projects on threads with ordinary stacks. A bank is about 155 KB, so one
+// stray copy on the stack is enough to crash the host. This runs a processor's whole life on a 128 KB stack, smaller than one bank.
+void testSmallStack()
+{
+    struct Life
+    {
+        bool finished = false;
+        void run()
+        {
+            juce::MemoryBlock state;
+            {
+                Processor first;
+                first.prepareToPlay (48000.0, 512);
+                first.document.editOnce ([] (Bank& b) { b.scenes[3].lanes[0].on = ! b.scenes[3].lanes[0].on; });
+                first.getStateInformation (state);
+            }
+            Processor second;
+            second.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
+            finished = second.document.snapshot()->scenes[3].lanes[0].on != factoryBanks().front().bank.scenes[3].lanes[0].on;
+        }
+        static DWORD WINAPI entry (void* self) { static_cast<Life*> (self)->run(); return 0; }
+    } life;
+    // juce::Thread and std::thread only set how much stack is committed. This reserves 128 KB in all.
+    const auto thread = CreateThread (nullptr, 128 * 1024, &Life::entry, &life, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+    const auto ended = thread != nullptr && WaitForSingleObject (thread, 20000) == WAIT_OBJECT_0;
+    DWORD code = 1;
+    if (thread != nullptr)
+    {
+        GetExitCodeThread (thread, &code);
+        CloseHandle (thread);
+    }
+    check (ended && code == 0 && life.finished, "a processor lives, saves and reloads on a 128 KB stack, smaller than one bank");
+}
+
 int main()
 {
+    testSmallStack();
     testJson();
     testBypass();
     testVolumePulse();
