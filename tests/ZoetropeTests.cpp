@@ -340,6 +340,14 @@ void testKeysOnly()
     check (rms (output.l, beat + settle, release) < 1.0e-6f, "keys only: the scene sounds from the beat on");
     check (maxDifference (input, output, release + settle, beat * 3) == 0.0f, "keys only: note off returns to dry");
     check (played.engine.telemetry.scene.load() == -1 && played.engine.telemetry.heldKey.load() == -1, "keys only: telemetry is idle after release");
+
+    Rig early (bank);
+    early.settings = rig.settings;
+    early.quarters = 0.5; // half a beat before the grid line
+    output = input;
+    early.run (output, 512, { { 0, juce::MidiMessage::noteOn (1, 60, 1.0f) } });
+    check (maxDifference (input, output, 0, beat / 2 - fade) == 0.0f && rms (output.l, beat / 2 + settle, beat * 3) < 1.0e-6f,
+           "keys only: a key held from the first sample still waits for the grid");
 }
 
 void testSpaceTail()

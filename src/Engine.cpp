@@ -192,11 +192,6 @@ struct Engine::Impl
             return;
         if (next->startAt > now + grid + fadeQuarters) // the host jumped back: wait for the next grid line instead
             next->startAt = grid > 0 ? std::ceil (now / grid - 1.0e-9) * grid : now;
-        if (fresh)
-        {
-            commit();
-            return;
-        }
         if (samplesUntil (next->startAt - fadeQuarters, now, quartersPerSample) <= 0)
             switching = true;
         const auto silent = std::all_of (lanes.begin(), lanes.end(), [] (const LaneSlot& l) { return l.gate <= 0.0f; });
@@ -352,8 +347,8 @@ struct Engine::Impl
             const auto now = base + start * quartersPerSample;
             for (; event != midi.cend() && (*event).samplePosition <= start; ++event)
                 handleMidi ((*event).getMessage(), now, s);
-            if (desired (s) != heading()) // the host changed the scene or the trigger mode
-                request (desired (s), now, s, true, false);
+            if (desired (s) != heading()) // the host changed the scene or the trigger mode; the first one starts at once
+                request (desired (s), now, s, ! fresh, false);
             advanceEngagement (now, quartersPerSample, fadeQuarters, s.quantiseQuarters);
 
             auto n = juce::jmin (maxChunk, total - start);
