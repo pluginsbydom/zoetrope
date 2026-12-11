@@ -87,6 +87,12 @@ public:
 
     void mouseUp (const juce::MouseEvent&) override { release(); }
 
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::button,
+            juce::AccessibilityActions().addAction (juce::AccessibilityActionType::press, [this] { ui.selectScene (index); }));
+    }
+
     void mouseDoubleClick (const juce::MouseEvent& e) override
     {
         if (! e.mods.isPopupMenu())

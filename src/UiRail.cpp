@@ -65,6 +65,7 @@ public:
         setTooltip (spec (id).blurb);
 
         eyelet.setTitle (name + " on");
+        eyelet.setClickingTogglesState (true); // so screen readers hear on or off; update() keeps it equal to the lane
         eyelet.setTooltip ("Turn " + name.toLowerCase() + " on or off");
         eyelet.onClick = [this] { ui.editOnce ([this] (Bank& b) { auto& l = b.scenes[static_cast<size_t> (ui.scene())].lanes[static_cast<size_t> (id)]; l.on = ! l.on; }); };
         addAndMakeVisible (eyelet);
@@ -162,6 +163,12 @@ public:
     }
 
     void mouseDown (const juce::MouseEvent&) override { ui.selectLane (id); }
+
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::button,
+            juce::AccessibilityActions().addAction (juce::AccessibilityActionType::press, [this] { ui.selectLane (id); }));
+    }
 
     const LaneId id;
 
