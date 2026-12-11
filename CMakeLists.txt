@@ -7,10 +7,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # Plugins in this workspace can share one JUCE checkout. Anywhere else, it is downloaded.
-set(ZOETROPE_SHARED_JUCE "${CMAKE_CURRENT_SOURCE_DIR}/../build-ninja/_deps/juce-src")
-if(NOT FETCHCONTENT_SOURCE_DIR_JUCE AND EXISTS "${ZOETROPE_SHARED_JUCE}/CMakeLists.txt")
-    set(FETCHCONTENT_SOURCE_DIR_JUCE "${ZOETROPE_SHARED_JUCE}" CACHE PATH "")
-endif()
+foreach(up .. ../..)
+    set(shared "${CMAKE_CURRENT_SOURCE_DIR}/${up}/build-ninja/_deps/juce-src")
+    if(NOT FETCHCONTENT_SOURCE_DIR_JUCE AND EXISTS "${shared}/CMakeLists.txt")
+        set(FETCHCONTENT_SOURCE_DIR_JUCE "${shared}" CACHE PATH "")
+    endif()
+endforeach()
 include(FetchContent)
 FetchContent_Declare(
     JUCE
