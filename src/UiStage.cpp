@@ -94,6 +94,7 @@ Stage::Stage (Context& context) : ui (context)
 {
     setTitle ("Stage");
     setWantsKeyboardFocus (true); // so Ctrl+Z reaches the editor after drawing
+    setMouseCursor (juce::MouseCursor::CrosshairCursor);
     setDescription ("The selected lane's curve");
     setRepaintsOnMouseActivity (false);
     ui.watch ([this]

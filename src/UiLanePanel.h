@@ -25,7 +25,6 @@ private:
     void timerCallback() override;
     void bindKnob (Knob&, std::function<float& (Lane&)> field);
     void transform (const std::function<Curve (const Curve&)>&);
-    void showShapes();
 
     Context& ui;
     std::optional<LaneId> shown; // which lane the controls are set up for
@@ -33,7 +32,8 @@ private:
     std::unique_ptr<juce::TextButton> onButton;
     Segmented modes { "Mode" };
     juce::ComboBox rate;
-    std::unique_ptr<juce::TextButton> shapesButton, repeatButton, flipButton, mirrorButton, clearButton, snapButton;
+    juce::ComboBox shapesBox;
+    std::unique_ptr<juce::TextButton> repeatButton, flipButton, mirrorButton, clearButton, snapButton;
     juce::ComboBox grid;
     Segmented tools { "Draw tool" };
     Stage stage;

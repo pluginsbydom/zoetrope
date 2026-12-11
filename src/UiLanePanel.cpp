@@ -98,8 +98,19 @@ LanePanel::LanePanel (Context& context) : ui (context), stage (context), smooth 
     };
     addAndMakeVisible (rate);
 
-    shapesButton = makeButton ("Shapes", "Shapes", "Start from a ready-made curve");
-    shapesButton->onClick = [this] { showShapes(); };
+    shapesBox.setTitle ("Shapes");
+    shapesBox.setTooltip ("Start from a ready-made curve");
+    shapesBox.setTextWhenNothingSelected ("Shapes");
+    for (size_t i = 0; i < shapes().size(); ++i)
+        shapesBox.addItem (shapes()[i].name, static_cast<int> (i) + 1);
+    shapesBox.onChange = [this]
+    {
+        const auto index = shapesBox.getSelectedId() - 1;
+        shapesBox.setSelectedId (0, juce::dontSendNotification); // a menu of actions, not a setting
+        if (index >= 0)
+            transform ([index] (const Curve&) { return Curve::from (shapes()[static_cast<size_t> (index)].points); });
+    };
+    addAndMakeVisible (shapesBox);
     repeatButton = makeButton (juce::String::fromUTF8 ("Repeat \xc3\x97" "2"), "Repeat twice", "Squeeze the curve to half and play it twice");
     repeatButton->onClick = [this]
     {
@@ -139,7 +150,7 @@ LanePanel::LanePanel (Context& context) : ui (context), stage (context), smooth 
     };
     clearButton = makeButton ("Clear", "Clear", "Set the curve flat");
     clearButton->onClick = [this] { transform ([] (const Curve&) { return Curve::from (shapes().front().points); }); };
-    for (auto* b : { shapesButton.get(), repeatButton.get(), flipButton.get(), mirrorButton.get(), clearButton.get() })
+    for (auto* b : { repeatButton.get(), flipButton.get(), mirrorButton.get(), clearButton.get() })
         addAndMakeVisible (b);
 
     grid.setTitle ("Grid");
@@ -237,14 +248,6 @@ void LanePanel::transform (const std::function<Curve (const Curve&)>& change)
         return;
     ui.beginGesture();
     ui.editLane ([&] (Lane& l) { l.curve = next; });
-}
-
-void LanePanel::showShapes()
-{
-    juce::PopupMenu menu;
-    for (const auto& shape : shapes())
-        menu.addItem (shape.name, [this, &shape] { transform ([&shape] (const Curve&) { return Curve::from (shape.points); }); });
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (shapesButton.get()));
 }
 
 void LanePanel::update()
@@ -368,7 +371,7 @@ void LanePanel::resized()
         c.setBounds (tools2.removeFromLeft (w));
         tools2.removeFromLeft (6);
     };
-    place (*shapesButton, 76);
+    place (shapesBox, 100);
     place (*repeatButton, 92);
     place (*flipButton, 52);
     place (*mirrorButton, 64);

@@ -211,6 +211,14 @@ void Theme::positionComboBoxText (juce::ComboBox& box, juce::Label& label)
     label.setMinimumHorizontalScale (1.0f);
 }
 
+// A combo box with nothing chosen is a menu of actions, so it reads like a button.
+void Theme::drawComboBoxTextWhenNothingSelected (juce::Graphics& g, juce::ComboBox& box, juce::Label& label)
+{
+    g.setColour (colour::text);
+    g.setFont (font (Weight::medium, 14.0f));
+    g.drawText (box.getTextWhenNothingSelected(), label.getBounds().withTrimmedLeft (8), juce::Justification::centredLeft, false);
+}
+
 void Theme::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
 {
     g.fillAll (colour::panel);

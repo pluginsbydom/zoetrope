@@ -313,6 +313,9 @@ int main (int argc, char* argv[])
         stage->mouseMove (mouseAt (*stage, overPoint, overPoint));
         ok = write (*editor, details.getChildFile ("hover-point.png"), area, 1.5f) && ok;
         stage->mouseExit (mouseAt (*stage, overPoint, overPoint));
+        ui.say ("notes.txt is not a Zoetrope bank");
+        ok = write (*editor, details.getChildFile ("message.png"), area, 1.5f) && ok;
+        ui.say ({});
     }
 
     setParameter (processor, ids::trigger, 1.0f);
