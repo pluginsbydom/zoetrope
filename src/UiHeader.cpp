@@ -225,7 +225,7 @@ void Header::frame (Telemetry& t)
 void Header::paint (juce::Graphics& g)
 {
     // The mark: a drum seen from above, with its slits.
-    const auto mark = juce::Rectangle<float> (16.0f, 18.0f, 24.0f, 24.0f);
+    const auto mark = juce::Rectangle<float> (16.0f, 20.0f, 24.0f, 24.0f);
     g.setColour (colour::text);
     g.drawEllipse (mark.reduced (1.5f), 2.5f);
     for (int i = 0; i < 8; ++i)

@@ -93,6 +93,7 @@ juce::String toolTip (Tool tool)
 Stage::Stage (Context& context) : ui (context)
 {
     setTitle ("Stage");
+    setWantsKeyboardFocus (true); // so Ctrl+Z reaches the editor after drawing
     setDescription ("The selected lane's curve");
     setRepaintsOnMouseActivity (false);
     ui.watch ([this]
@@ -238,14 +239,13 @@ void Stage::paint (juce::Graphics& g)
     const auto paper = paperArea();
     const auto area = curveArea();
     const auto colourPaper = lane.on ? ui::paper (id) : dullPaper (id);
-    const auto inkColour = lane.on ? colour::ink : colour::ink.withAlpha (0.55f);
 
     // Axis labels at the left: what the top and the bottom of the strip mean.
     g.setFont (font (Weight::medium, 13.0f));
     g.setColour (colour::muted);
     const auto labelWidth = gutter - 10.0f;
-    g.drawFittedText (mode.top, juce::Rectangle<float> (0, area.getY() - 2.0f, labelWidth, 18.0f).toNearestInt(), juce::Justification::topRight, 1, 0.8f);
-    g.drawFittedText (mode.bottom, juce::Rectangle<float> (0, area.getBottom() - 18.0f, labelWidth, 18.0f).toNearestInt(), juce::Justification::bottomRight, 1, 0.8f);
+    g.drawFittedText (mode.top, juce::Rectangle<float> (0, area.getY() - 4.0f, labelWidth, 34.0f).toNearestInt(), juce::Justification::topRight, 2, 1.0f);
+    g.drawFittedText (mode.bottom, juce::Rectangle<float> (0, area.getBottom() - 32.0f, labelWidth, 34.0f).toNearestInt(), juce::Justification::bottomRight, 2, 1.0f);
     g.setColour (colour::hairline);
     for (auto y : { 0.25f, 0.5f, 0.75f })
         g.fillRect (labelWidth + 2.0f, toScreen (0, y).y - 0.5f, 6.0f, 1.0f);
@@ -260,7 +260,7 @@ void Stage::paint (juce::Graphics& g)
         g.fillRect (paper.withWidth (3.0f).reduced (0, 6.0f));
     }
 
-    paintPaper (g, paper, paperShape, area, colourPaper, inkColour, lane.curve);
+    paintPaper (g, paper, paperShape, area, colourPaper, lane.on, lane.curve);
 
     // The hovered slope, with its bend handle.
     if (hover.kind == Hit::Kind::segment && hover.index + 1 < lane.curve.size)
@@ -327,13 +327,15 @@ void Stage::paint (juce::Graphics& g)
             tag.setY (mouse->y + 14.0f);
         g.setColour (colour::ink);
         g.fillRoundedRectangle (tag, 4.0f);
+        g.setColour (colourPaper.withAlpha (0.6f));
+        g.drawRoundedRectangle (tag.reduced (0.5f), 4.0f, 1.0f);
         g.setColour (colour::text);
         g.drawText (text, tag, juce::Justification::centred, false);
     }
 }
 
 void Stage::paintPaper (juce::Graphics& g, juce::Rectangle<float> paper, const juce::Path& paperShape, juce::Rectangle<float> area,
-                        juce::Colour colourPaper, juce::Colour inkColour, const Curve& curve) const
+                        juce::Colour colourPaper, bool on, const Curve& curve) const
 {
     juce::Graphics::ScopedSaveState clip (g);
     g.reduceClipRegion (paperShape);
@@ -369,8 +371,13 @@ void Stage::paintPaper (juce::Graphics& g, juce::Rectangle<float> paper, const j
     // The sound, as fine hatching behind the ink, and pale through it.
     paintScope (g, area, colour::ink, 0.2f, 0.07f);
     const auto ink = silhouette (curve, area);
-    g.setColour (inkColour);
+    g.setColour (on ? colour::ink : colour::ink.withAlpha (0.55f));
     g.fillPath (ink);
+    if (! on) // a pale line keeps the curve readable on dull paper
+    {
+        g.setColour (colourPaper.brighter (0.6f).withAlpha (0.7f));
+        g.strokePath (outline (curve, area), juce::PathStrokeType (1.5f));
+    }
     {
         juce::Graphics::ScopedSaveState inside (g);
         g.reduceClipRegion (ink);

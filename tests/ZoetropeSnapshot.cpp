@@ -298,7 +298,23 @@ int main (int argc, char* argv[])
         ok = write (*editor, folder.getChildFile ("lane-" + juce::String (spec (id).key) + ".png")) && ok;
     }
 
+    // The stage under the mouse: a slope ready to bend, then a point with its value.
     ui.selectLane (LaneId::filter);
+    fakeTelemetry (processor, LaneId::filter, 0, -1);
+    if (auto* stage = dynamic_cast<ui::Stage*> (findTitled (*editor, "Stage")))
+    {
+        const auto& c = ui.currentLane().curve;
+        const auto mx = (c.points[0].x + c.points[1].x) * 0.5f;
+        const auto overSlope = stage->toScreen (mx, bendSegment (c.points[0], c.points[1], mx));
+        const auto overPoint = stage->toScreen (c.points[1].x, c.points[1].y).translated (2.0f, -1.0f);
+        const juce::Rectangle<int> area (280, 140, 840, 330);
+        stage->mouseMove (mouseAt (*stage, overSlope, overSlope));
+        ok = write (*editor, details.getChildFile ("hover-slope.png"), area, 1.5f) && ok;
+        stage->mouseMove (mouseAt (*stage, overPoint, overPoint));
+        ok = write (*editor, details.getChildFile ("hover-point.png"), area, 1.5f) && ok;
+        stage->mouseExit (mouseAt (*stage, overPoint, overPoint));
+    }
+
     setParameter (processor, ids::trigger, 1.0f);
     fakeTelemetry (processor, LaneId::filter, 4, 4);
     ok = write (*editor, folder.getChildFile ("keys-held.png")) && ok;

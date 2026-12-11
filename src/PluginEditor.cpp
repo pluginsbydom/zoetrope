@@ -9,10 +9,10 @@ namespace zoe
 namespace
 {
 const juce::Identifier scaleProperty { "editorScale" };
-const juce::Rectangle<int> headerArea { 0, 0, Editor::designWidth, 60 };
-const juce::Rectangle<int> railArea { 16, 76, 250, 8 * ui::Rail::pitch - 6 };
-const juce::Rectangle<int> laneArea { 290, 76, Editor::designWidth - 290 - 8, railArea.getHeight() }; // the stage reaches 8 more to the right, for the points on its edge
-const juce::Rectangle<int> reelArea { 16, 600, Editor::designWidth - 32, 106 };
+const juce::Rectangle<int> headerArea { 0, 0, Editor::designWidth, 64 };
+const juce::Rectangle<int> railArea { 16, 80, 250, 8 * ui::Rail::pitch - 6 };
+const juce::Rectangle<int> laneArea { 290, 80, Editor::designWidth - 290 - 8, railArea.getHeight() }; // the stage reaches 8 more to the right, for the points on its edge
+const juce::Rectangle<int> reelArea { 16, 604, Editor::designWidth - 32, 104 };
 }
 
 Editor::Editor (Processor& p) : AudioProcessorEditor (p), processor (p)

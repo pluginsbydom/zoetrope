@@ -47,7 +47,7 @@ private:
     void showMenu();
     void paintScope (juce::Graphics&, juce::Rectangle<float>, juce::Colour, float wetAlpha, float dryAlpha) const;
     void paintPaper (juce::Graphics&, juce::Rectangle<float> paper, const juce::Path& paperShape, juce::Rectangle<float> area,
-                     juce::Colour paperColour, juce::Colour inkColour, const Curve&) const;
+                     juce::Colour paperColour, bool on, const Curve&) const;
 
     Context& ui;
     Hit hover;
