@@ -69,6 +69,7 @@ Curve shape (const char* name)
 }
 
 Curve flat (float y) { return Curve::from ({ { 0, y, 0 }, { 1, y, 0 } }); }
+Curve ramp01() { return Curve::from ({ { 0, 0.02f, 0 }, { 1, 1, 0 } }); }
 
 Lane& lane (Bank& bank, int scene, LaneId id) { return bank.scenes[static_cast<size_t> (scene)].lanes[static_cast<size_t> (id)]; }
 
@@ -230,6 +231,38 @@ void testStutterRepeats()
     check (moved > 0.1f, "stutter: the repeats differ from the live sound");
 }
 
+// The biggest jump between neighbouring samples, a crude click detector.
+float roughness (const Stereo& s, int from, int to)
+{
+    float worst = 0;
+    for (int i = juce::jmax (1, from); i < to; ++i)
+    {
+        const auto k = static_cast<size_t> (i);
+        worst = juce::jmax (worst, std::abs (s.l[k] - s.l[k - 1]), std::abs (s.r[k] - s.r[k - 1]));
+    }
+    return worst;
+}
+
+// An accelerating roll on a low sine: every jump back into the slice is crossfaded.
+void testStutterRollsDoNotClick()
+{
+    for (const auto mode : { 0, 1 })
+    {
+        auto bank = emptyBank();
+        auto& s = lane (bank, 0, LaneId::stutter);
+        s.on = true;
+        s.mode = mode;
+        s.rate = rateIndex ("1 bar");
+        s.knobs = { static_cast<float> (divisionIndex ("1/8")), static_cast<float> (divisionIndex ("1/64")), 100.0f };
+        s.curve = ramp01();
+        Rig rig (bank);
+        auto output = sine (static_cast<int> (rig.samplesPerQuarter() * 8), 110.0, rig.rate, 0.3f);
+        rig.run (output, 256);
+        const auto jump = roughness (output, 1, static_cast<int> (output.l.size()));
+        check (jump < 0.02f, juce::String (mode == 0 ? "snapped" : "gliding") + " stutter roll on a sine jumps by " + juce::String (jump));
+    }
+}
+
 int zeroCrossings (const Signal& s, int from, int to)
 {
     int count = 0;
@@ -253,6 +286,25 @@ void testHalfSpeed()
     const auto from = pass / 10, to = pass - pass / 10;
     const auto ratio = static_cast<float> (zeroCrossings (output.l, from, to)) / static_cast<float> (zeroCrossings (input.l, from, to));
     check (ratio > 0.47f && ratio < 0.53f, "time lane at half speed drops a sine an octave (crossing ratio " + juce::String (ratio) + ")");
+}
+
+void testBand()
+{
+    auto bank = emptyBank();
+    auto& v = lane (bank, 0, LaneId::volume);
+    v.on = true;
+    v.curve = flat (0.0f); // mutes whatever it touches
+    v.bandLow = 1000.0f;
+    for (const auto [hz, kept] : { std::pair { 110.0, true }, std::pair { 8000.0, false } })
+    {
+        Rig rig (bank);
+        const auto input = sine (48000, hz, rig.rate, 0.5f);
+        auto output = input;
+        rig.run (output, 256);
+        const auto ratio = rms (output.l, 4800, 48000) / rms (input.l, 4800, 48000);
+        check (kept ? std::abs (ratio - 1.0f) < 0.03f : ratio < 0.05f,
+               "band 1 kHz and up: a " + juce::String (hz) + " Hz sine keeps " + juce::String (ratio) + " of its level");
+    }
 }
 
 void testKeysOnly()
@@ -307,18 +359,6 @@ void testSpaceTail()
     check (rms (output.l, beat * 2, beat * 3) > 0.01f, "space: the echo keeps ringing after the key is released");
 }
 
-// The biggest jump between neighbouring samples, a crude click detector.
-float roughness (const Stereo& s, int from, int to)
-{
-    float worst = 0;
-    for (int i = juce::jmax (1, from); i < to; ++i)
-    {
-        const auto k = static_cast<size_t> (i);
-        worst = juce::jmax (worst, std::abs (s.l[k] - s.l[k - 1]), std::abs (s.r[k] - s.r[k - 1]));
-    }
-    return worst;
-}
-
 void testFactoryScenes()
 {
     constexpr double rate = 48000.0;
@@ -332,7 +372,6 @@ void testFactoryScenes()
     {
         Rig rig (factory.bank, rate, 512);
         rig.settings.quantiseQuarters = 0.25;
-        std::vector<Stereo> outputs;
         for (int scene = 0; scene < numScenes; ++scene)
         {
             rig.settings.scene = scene;
@@ -349,21 +388,38 @@ void testFactoryScenes()
             check (finite, name + ": no NaN");
             check (peak < 4.0f, name + ": peak " + juce::String (peak) + " stays under 4");
             check (rms (output.l, 0, length) > 0.02f, name + ": not silent");
+        }
+    }
+}
 
-            // Around the switch into this scene, no jump bigger than either scene makes on its own.
-            if (! outputs.empty())
+// Steps through every scene of a bank on a low sine, where a click stands out, and compares
+// the biggest jump around each change with the biggest jump either scene makes on its own.
+void testSceneChangesDoNotClick()
+{
+    constexpr double rate = 48000.0;
+    const auto length = static_cast<int> (rate * 3), window = static_cast<int> (rate * 0.03);
+    const auto input = sine (length, 110.0, rate, 0.3f);
+    for (const auto& factory : factoryBanks())
+    {
+        Rig rig (factory.bank, rate, 512);
+        rig.settings.quantiseQuarters = 0.25;
+        Stereo previous;
+        for (int scene = 0; scene < numScenes; ++scene)
+        {
+            rig.settings.scene = scene;
+            auto output = input;
+            rig.run (output, 512);
+            if (scene > 0)
             {
-                const auto window = static_cast<int> (rate * 0.03);
-                const auto steady = juce::jmax (roughness (outputs.back(), window, length - window), roughness (output, window, length - window));
-                Stereo seam { Signal (outputs.back().l.end() - window, outputs.back().l.end()), Signal (outputs.back().r.end() - window, outputs.back().r.end()) };
+                const auto steady = juce::jmax (roughness (previous, window, length - window), roughness (output, window, length - window));
+                Stereo seam { Signal (previous.l.end() - window, previous.l.end()), Signal (previous.r.end() - window, previous.r.end()) };
                 seam.l.insert (seam.l.end(), output.l.begin(), output.l.begin() + window);
                 seam.r.insert (seam.r.end(), output.r.begin(), output.r.begin() + window);
                 const auto jump = roughness (seam, 1, window * 2);
-                check (jump <= steady * 1.25f + 0.02f, name + ": switching in clicks (" + juce::String (jump) + " against " + juce::String (steady) + ")");
+                check (jump <= steady * 1.25f + 0.01f, juce::String (factory.name) + ": changing to " + factory.bank.scenes[static_cast<size_t> (scene)].getName()
+                                                          + " clicks (" + juce::String (jump) + " against " + juce::String (steady) + ")");
             }
-            outputs.push_back (std::move (output));
-            if (outputs.size() > 1)
-                outputs.erase (outputs.begin());
+            previous = std::move (output);
         }
     }
 }
@@ -396,10 +452,13 @@ int main()
     testBypass();
     testVolumePulse();
     testStutterRepeats();
+    testStutterRollsDoNotClick();
     testHalfSpeed();
+    testBand();
     testKeysOnly();
     testSpaceTail();
     testFactoryScenes();
+    testSceneChangesDoNotClick();
     testRealTime();
     std::cout << (failures == 0 ? "all tests passed" : juce::String (failures) + " failures") << std::endl;
     return failures == 0 ? 0 : 1;

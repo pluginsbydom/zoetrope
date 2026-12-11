@@ -59,6 +59,61 @@ private:
     size_t mask = 0, write = 0;
 };
 
+// Read heads into a pair of rings, by delay. When the read position jumps, the old head joins the
+// fading ones and the new head takes the weight they give up, so jumps fade however close they come.
+class Heads
+{
+public:
+    void reset() { count = 0; }
+
+    void jump (float from, int samples)
+    {
+        auto primary = 1.0f;
+        for (int k = 0; k < count; ++k)
+            primary -= fading[static_cast<size_t> (k)].gain;
+        if (primary <= 0.0f)
+            return;
+        if (count == static_cast<int> (fading.size())) // drop the quietest
+        {
+            const auto quietest = std::min_element (fading.begin(), fading.end(), [] (auto& a, auto& b) { return a.gain < b.gain; });
+            *quietest = fading[static_cast<size_t> (--count)];
+        }
+        fading[static_cast<size_t> (count++)] = { from, primary, primary / static_cast<float> (juce::jmax (1, samples)) };
+    }
+
+    void read (float delay, const Ring& l, const Ring& r, float& outL, float& outR)
+    {
+        auto primary = 1.0f;
+        outL = outR = 0.0f;
+        for (int k = 0; k < count;)
+        {
+            auto& head = fading[static_cast<size_t> (k)];
+            outL += head.gain * l.delayed (head.delay);
+            outR += head.gain * r.delayed (head.delay);
+            primary -= head.gain;
+            head.gain -= head.step;
+            if (head.gain <= 0.0f)
+                head = fading[static_cast<size_t> (--count)];
+            else
+                ++k;
+        }
+        outL += primary * l.delayed (delay);
+        outR += primary * r.delayed (delay);
+    }
+
+    float longest (float delay) const
+    {
+        for (int k = 0; k < count; ++k)
+            delay = juce::jmax (delay, fading[static_cast<size_t> (k)].delay);
+        return delay;
+    }
+
+private:
+    struct Head { float delay, gain, step; };
+    std::array<Head, 4> fading {};
+    int count = 0;
+};
+
 struct OnePole
 {
     float state = 0;
@@ -81,10 +136,10 @@ public:
     {
         left.clear();
         right.clear();
+        heads.reset();
         now = 0;
-        head = -1;
         active = false;
-        fadeLeft = 0;
+        lastDelay = 0;
         lastPhase = 0;
     }
     bool smoothed() const override { return false; }
@@ -98,6 +153,16 @@ public:
         const auto declick = juce::jmax (8, static_cast<int> (rate * 0.0025));
         const auto keepWriting = left.capacity() / 2;
 
+        // Each repetition keeps the length it started with, so a rising curve speeds up on the next repeat.
+        const auto sliceFor = [&] (float value)
+        {
+            const auto t = juce::jlimit (0.0f, 1.0f, (value - 0.01f) / 0.99f);
+            const auto quarters = lane.mode == 0 ? divs[static_cast<size_t> (juce::roundToInt (slowest + (fastest - slowest) * t))].quarters
+                                                 : std::exp (std::log (divs[static_cast<size_t> (slowest)].quarters) * (1.0 - t)
+                                                             + std::log (divs[static_cast<size_t> (fastest)].quarters) * t);
+            return juce::jmax (16, static_cast<int> (quarters * block.samplesPerQuarter + 0.5));
+        };
+
         for (int i = 0; i < n; ++i)
         {
             const auto wrapped = (block.restart && i == 0) || block.phase[i] < lastPhase;
@@ -107,7 +172,13 @@ public:
             else if (! active || wrapped)
             {
                 active = true;
-                captureStart = now;
+                captureStart = repeatStart = now;
+                slice = sliceFor (v[i]);
+            }
+            else if (now - repeatStart >= slice)
+            {
+                repeatStart = now;
+                slice = sliceFor (v[i]);
             }
 
             // While a slice repeats, stop writing once the ring could overwrite it.
@@ -121,15 +192,9 @@ public:
 
             juce::int64 target = now;
             float envelope = 1.0f;
-            int slice = 0;
             if (active)
             {
-                const auto t = juce::jlimit (0.0f, 1.0f, (v[i] - 0.01f) / 0.99f);
-                const auto quarters = lane.mode == 0 ? divs[static_cast<size_t> (juce::roundToInt (slowest + (fastest - slowest) * t))].quarters
-                                                     : std::exp (std::log (divs[static_cast<size_t> (slowest)].quarters) * (1.0 - t)
-                                                                 + std::log (divs[static_cast<size_t> (fastest)].quarters) * t);
-                slice = juce::jmax (16, static_cast<int> (quarters * block.samplesPerQuarter + 0.5));
-                const auto position = static_cast<int> ((now - captureStart) % slice);
+                const auto position = static_cast<int> (now - repeatStart);
                 target = captureStart + position;
                 if (gate < 0.999f)
                 {
@@ -139,23 +204,13 @@ public:
                 }
             }
 
-            if (fadeLeft > 0)
-                ++oldHead;
-            if (target != head + 1)
-            {
-                oldHead = head + 1;
-                fadeLength = slice > 0 ? juce::jlimit (1, declick, slice / 3) : declick;
-                fadeLeft = head < 0 ? 0 : fadeLength;
-            }
-            head = target;
+            const auto delay = static_cast<float> (now - target);
+            if (delay != lastDelay)
+                heads.jump (lastDelay, active ? juce::jlimit (1, declick, slice / 3) : declick);
+            lastDelay = delay;
 
-            auto outL = left.at (head), outR = right.at (head);
-            if (fadeLeft > 0)
-            {
-                const auto f = static_cast<float> (fadeLeft--) / static_cast<float> (fadeLength + 1);
-                outL += (left.at (oldHead) - outL) * f;
-                outR += (right.at (oldHead) - outR) * f;
-            }
+            float outL, outR;
+            heads.read (delay, left, right, outL, outR);
             l[i] = outL * envelope;
             r[i] = outR * envelope;
             ++now;
@@ -165,14 +220,15 @@ public:
 private:
     Ring left, right;
     double rate = 48000.0;
-    juce::int64 now = 0, captureStart = 0, head = -1, oldHead = 0;
+    Heads heads;
+    juce::int64 now = 0, captureStart = 0, repeatStart = 0;
     bool active = false;
-    int fadeLeft = 0, fadeLength = 1;
-    float lastPhase = 0;
+    int slice = 16;
+    float lastDelay = 0, lastPhase = 0;
 };
 
 // ---- 2. Time ----
-// A delay line whose delay is the curve times one pass. Jumps crossfade two heads.
+// A delay line whose delay is the curve times one pass. Jumps crossfade over the Fade knob.
 class Time final : public Effect
 {
 public:
@@ -187,8 +243,8 @@ public:
     {
         left.clear();
         right.clear();
-        delay = oldDelay = 0;
-        fadeLeft = 0;
+        heads.reset();
+        delay = 0;
         wowPhase = 0;
     }
     bool smoothed() const override { return false; }
@@ -211,14 +267,6 @@ public:
         {
             left.push (l[i]);
             right.push (r[i]);
-            const auto target = juce::jlimit (0.0f, longest, static_cast<float> (v[i] * range * pass));
-            if (std::abs (target - delay) > 8.0f)
-            {
-                oldDelay = delay;
-                fadeLeft = fadeLength;
-            }
-            delay = target;
-
             float wow = 0;
             if (wowDepth > 0)
             {
@@ -228,23 +276,19 @@ public:
                 wow = wowDepth * (1.0f + 0.6f * std::sin (0.55f * wowPhase) + 0.4f * std::sin (1.37f * wowPhase + 1.0f));
             }
 
-            auto outL = left.delayed (delay + wow), outR = right.delayed (delay + wow);
-            if (fadeLeft > 0)
-            {
-                const auto f = static_cast<float> (fadeLeft--) / static_cast<float> (fadeLength + 1);
-                outL += (left.delayed (oldDelay + wow) - outL) * f;
-                outR += (right.delayed (oldDelay + wow) - outR) * f;
-            }
-            l[i] = outL;
-            r[i] = outR;
+            const auto target = juce::jlimit (0.0f, longest, static_cast<float> (v[i] * range * pass)) + wow;
+            if (std::abs (target - delay) > 8.0f)
+                heads.jump (delay, fadeLength);
+            delay = target;
+            heads.read (delay, left, right, l[i], r[i]);
         }
     }
 
 private:
     Ring left, right;
+    Heads heads;
     double rate = 48000.0;
-    float delay = 0, oldDelay = 0, wowPhase = 0;
-    int fadeLeft = 0;
+    float delay = 0, wowPhase = 0;
 };
 
 // ---- 3. Filter ----
@@ -272,6 +316,7 @@ public:
         const auto low = std::log (knob (lane, 0)), high = std::log (knob (lane, 1));
         const auto resonance = juce::jlimit (0.0f, 1.0f, knob (lane, 2) * 0.01f);
         const auto k = 1.0f / (0.6f * std::pow (20.0f, resonance));
+        const auto bandGain = std::sqrt (k);
         const auto glide = onePoleCoefficient (300.0, rate);
         const auto ceiling = std::log (static_cast<float> (rate * 0.45));
         const auto mode = lane.mode;
@@ -313,7 +358,7 @@ public:
                 {
                     case 0:  io[c][i] = v2; break;
                     case 1:  io[c][i] = x - k * v1 - v2; break;
-                    case 2:  io[c][i] = k * v1; break;
+                    case 2:  io[c][i] = bandGain * v1; break; // the peak rises with resonance, like a wah
                     default: io[c][i] = x - k * v1; break;
                 }
             }
@@ -556,6 +601,7 @@ private:
 
 // ---- 8. Space ----
 // Output is the input plus a tail. The curve is the send, so the tail rings on after it falls.
+// The echo and the room each keep ringing when the mode changes, so a change never cuts a tail.
 class Space final : public Effect
 {
 public:
@@ -574,78 +620,107 @@ public:
         room.reset();
         loopL = loopR = {};
         delay = -1.0f;
-        tailPeak = 0;
+        heads.reset();
+        echoQuiet = roomQuiet = std::numeric_limits<int>::max() / 2;
     }
     bool hasTail() const override { return true; }
-    bool ringing() const override { return tailPeak > 1.0e-5f; }
+    bool ringing() const override { return echoRinging() || roomRinging(); }
 
     void process (float* l, float* r, int n, const Lane& lane, const float* v, const Block& block) override
     {
-        const auto decay = juce::jlimit (0.0f, 0.95f, knob (lane, 1) * 0.01f);
-        const auto toneHz = juce::jmin (static_cast<double> (knob (lane, 2)), rate * 0.45);
-        float peak = 0;
-
-        if (lane.mode == 2)
-        {
-            juce::Reverb::Parameters p;
-            p.roomSize = 0.35f + 0.6f * decay / 0.95f;
-            p.damping = juce::jlimit (0.0f, 1.0f, 1.0f - static_cast<float> (std::log (toneHz / 500.0) / std::log (40.0)));
-            p.wetLevel = 0.33f;
-            p.dryLevel = 0.0f;
-            p.width = 1.0f;
-            if (p.roomSize != room.getParameters().roomSize || p.damping != room.getParameters().damping)
-                room.setParameters (p);
-            for (int i = 0; i < n; ++i)
-                sendL[static_cast<size_t> (i)] = l[i] * v[i], sendR[static_cast<size_t> (i)] = r[i] * v[i];
-            room.processStereo (sendL.data(), sendR.data(), n);
-            for (int i = 0; i < n; ++i)
-            {
-                l[i] += sendL[static_cast<size_t> (i)];
-                r[i] += sendR[static_cast<size_t> (i)];
-                peak = juce::jmax (peak, std::abs (sendL[static_cast<size_t> (i)]), std::abs (sendR[static_cast<size_t> (i)]));
-            }
-            tailPeak = peak;
-            return;
-        }
-
-        const auto& divs = divisions();
-        const auto wanted = static_cast<float> (divs[static_cast<size_t> (choice (lane, 0, static_cast<int> (divs.size())))].quarters * block.samplesPerQuarter);
-        const auto target = juce::jlimit (2.0f, static_cast<float> (left.capacity() - 8), wanted);
-        const auto glide = onePoleCoefficient (8.0, rate);
-        const auto tone = onePoleCoefficient (toneHz, rate);
-        const auto pingPong = lane.mode == 1;
-        if (delay < 0)
-            delay = target;
-
+        std::fill_n (tailL.begin(), n, 0.0f);
+        std::fill_n (tailR.begin(), n, 0.0f);
+        const auto inRoom = lane.mode == 2;
+        if (inRoom || roomRinging())
+            runRoom (l, r, n, lane, inRoom ? v : nullptr);
+        if (! inRoom || echoRinging())
+            runEcho (l, r, n, lane, inRoom ? nullptr : v, block);
         for (int i = 0; i < n; ++i)
         {
-            delay = target + glide * (delay - target);
-            const auto tapL = left.delayed (delay - 1.0f), tapR = right.delayed (delay - 1.0f);
-            const auto backL = loopL.process (tapL, tone) * decay, backR = loopR.process (tapR, tone) * decay;
-            if (pingPong)
-            {
-                left.push (softClip (0.5f * (l[i] + r[i]) * v[i] + backR));
-                right.push (softClip (backL));
-            }
-            else
-            {
-                left.push (softClip (l[i] * v[i] + backL));
-                right.push (softClip (r[i] * v[i] + backR));
-            }
-            l[i] += tapL;
-            r[i] += tapR;
-            peak = juce::jmax (peak, std::abs (tapL), std::abs (tapR));
+            l[i] += tailL[static_cast<size_t> (i)];
+            r[i] += tailR[static_cast<size_t> (i)];
         }
-        tailPeak = peak;
     }
 
 private:
+    static constexpr float silence = 1.0e-5f;
+
+    float decay (const Lane& lane) const { return juce::jlimit (0.0f, 0.95f, knob (lane, 1) * 0.01f); }
+    double toneHz (const Lane& lane) const { return juce::jmin (static_cast<double> (knob (lane, 2)), rate * 0.45); }
+
+    // The echo holds sound while anything audible entered its line within one delay; the room, within 100 ms.
+    bool echoRinging() const { return static_cast<float> (echoQuiet) < heads.longest (delay) + 4.0f; }
+    bool roomRinging() const { return static_cast<double> (roomQuiet) < rate * 0.1; }
+
+    // send is null when this engine only rings out.
+    void runRoom (const float* l, const float* r, int n, const Lane& lane, const float* send)
+    {
+        juce::Reverb::Parameters p;
+        p.roomSize = 0.35f + 0.6f * decay (lane) / 0.95f;
+        p.damping = juce::jlimit (0.0f, 1.0f, 1.0f - static_cast<float> (std::log (toneHz (lane) / 500.0) / std::log (40.0)));
+        p.wetLevel = 0.33f;
+        p.dryLevel = 0.0f;
+        p.width = 1.0f;
+        if (p.roomSize != room.getParameters().roomSize || p.damping != room.getParameters().damping)
+            room.setParameters (p);
+        for (int i = 0; i < n; ++i)
+        {
+            const auto k = static_cast<size_t> (i);
+            sendL[k] = send != nullptr ? l[i] * send[i] : 0.0f;
+            sendR[k] = send != nullptr ? r[i] * send[i] : 0.0f;
+            roomQuiet = juce::jmax (std::abs (sendL[k]), std::abs (sendR[k])) > silence ? 0 : roomQuiet + 1;
+        }
+        room.processStereo (sendL.data(), sendR.data(), n);
+        for (int i = 0; i < n; ++i)
+        {
+            const auto k = static_cast<size_t> (i);
+            tailL[k] += sendL[k];
+            tailR[k] += sendR[k];
+            if (juce::jmax (std::abs (sendL[k]), std::abs (sendR[k])) > silence)
+                roomQuiet = 0;
+        }
+    }
+
+    void runEcho (const float* l, const float* r, int n, const Lane& lane, const float* send, const Block& block)
+    {
+        const auto& divs = divisions();
+        const auto wanted = static_cast<float> (divs[static_cast<size_t> (choice (lane, 0, static_cast<int> (divs.size())))].quarters * block.samplesPerQuarter);
+        const auto target = juce::jlimit (2.0f, static_cast<float> (left.capacity() - 8), wanted);
+        const auto tone = onePoleCoefficient (toneHz (lane), rate);
+        const auto feedback = decay (lane);
+        const auto pingPong = lane.mode == 1;
+        const auto fadeLength = static_cast<int> (rate * 0.03);
+        if (delay < 0)
+            delay = target;
+        // A new echo time crossfades from the old one. Gliding would replay the tail at many times its speed.
+        if (std::abs (target - delay) > 1.0f)
+            heads.jump (delay - 1.0f, fadeLength);
+        delay = target;
+
+        for (int i = 0; i < n; ++i)
+        {
+            const auto gain = send != nullptr ? send[i] : 0.0f;
+            float tapL, tapR;
+            heads.read (delay - 1.0f, left, right, tapL, tapR);
+            const auto backL = loopL.process (tapL, tone) * feedback, backR = loopR.process (tapR, tone) * feedback;
+            const auto inL = softClip (pingPong ? 0.5f * (l[i] + r[i]) * gain + backR : l[i] * gain + backL);
+            const auto inR = softClip (pingPong ? backL : r[i] * gain + backR);
+            left.push (inL);
+            right.push (inR);
+            echoQuiet = juce::jmax (std::abs (inL), std::abs (inR)) > silence ? 0 : echoQuiet + 1;
+            tailL[static_cast<size_t> (i)] += tapL;
+            tailR[static_cast<size_t> (i)] += tapR;
+        }
+    }
+
     double rate = 48000.0;
     Ring left, right;
     OnePole loopL, loopR;
     juce::Reverb room;
-    std::array<float, maxChunk> sendL {}, sendR {};
-    float delay = -1.0f, tailPeak = 0;
+    std::array<float, maxChunk> sendL {}, sendR {}, tailL {}, tailR {};
+    Heads heads;
+    float delay = -1.0f;
+    int echoQuiet = 0, roomQuiet = 0; // samples since each engine last heard or held sound
 };
 }
 

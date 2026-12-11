@@ -12,7 +12,6 @@ constexpr int maxChunk = 64; // the engine never hands an effect more samples th
 // What an effect needs to know about time, for one chunk.
 struct Block
 {
-    double sampleRate = 48000.0;
     double samplesPerQuarter = 24000.0;
     const float* phase = nullptr; // per sample, 0..1 through this lane's curve
     bool restart = false;         // the curve starts again at the chunk's first sample

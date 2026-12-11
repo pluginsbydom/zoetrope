@@ -259,7 +259,7 @@ struct Engine::Impl
 
         std::copy_n (xL.data(), n, slot.inL.data());
         std::copy_n (xR.data(), n, slot.inR.data());
-        const dsp::Block block { rate, samplesPerQuarter, slot.phase.data(), slot.restart || ! slot.awake };
+        const dsp::Block block { samplesPerQuarter, slot.phase.data(), slot.restart || ! slot.awake };
         const auto split = dsp::BandSplit::needed (lane);
         if (split)
             slot.band.split (xL.data(), xR.data(), n, lane);
