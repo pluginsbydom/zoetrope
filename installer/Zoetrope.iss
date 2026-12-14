@@ -15,6 +15,9 @@ AppName=Zoetrope
 AppVersion={#AppVersion}
 AppVerName=Zoetrope {#AppVersion}
 AppPublisher=Plugins by Dom
+AppPublisherURL=https://github.com/pluginsbydom/zoetrope
+AppCopyright=Copyright (c) 2026 Plugins by Dom
+InfoBeforeFile=LICENSING.txt
 VersionInfoVersion={#AppVersion}
 VersionInfoDescription=Zoetrope installer
 DefaultDirName={autopf}\Plugins by Dom\Zoetrope
@@ -27,7 +30,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\dist
-OutputBaseFilename=Zoetrope-{#AppVersion}-Setup
+OutputBaseFilename=Zoetrope-Setup
 SetupIconFile=zoetrope.ico
 UninstallDisplayIcon={app}\zoetrope.ico
 UninstallDisplayName=Zoetrope {#AppVersion}
@@ -68,6 +71,9 @@ Source: "{#Artefacts}\VST3\Zoetrope.vst3\*"; Excludes: "desktop.ini"; DestDir: "
 Source: "{#Artefacts}\VST3\Zoetrope.vst3\desktop.ini"; DestDir: "{autocf}\VST3\Zoetrope.vst3"; Components: vst3; Attribs: hidden system; Flags: ignoreversion
 Source: "{#Artefacts}\Standalone\Zoetrope.exe"; DestDir: "{app}"; Components: standalone; Flags: ignoreversion
 Source: "zoetrope.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "LICENSING.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "AGPL-3.0.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\fonts\OFL.txt"; DestDir: "{app}"; DestName: "Fonts licence (OFL).txt"; Flags: ignoreversion
 
 [Icons]

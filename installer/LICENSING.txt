@@ -1,0 +1,21 @@
+Zoetrope by Plugins by Dom
+==========================
+
+Zoetrope is free. Its own source code is under the MIT license.
+
+The plugin and app in this installer are built with JUCE, used under the GNU
+Affero General Public License version 3 (AGPLv3). As built programs, they are
+therefore distributed under the AGPLv3. The complete source, including the
+build scripts, is at:
+
+    https://github.com/pluginsbydom/zoetrope
+
+JUCE 9.0.2 source: https://github.com/juce-framework/JUCE/tree/9.0.2
+
+The Bricolage Grotesque font is under the SIL Open Font License.
+
+The MIT, AGPLv3 and font license texts are installed next to the app.
+
+VST is a registered trademark of Steinberg Media Technologies GmbH.
+
+There is no warranty.

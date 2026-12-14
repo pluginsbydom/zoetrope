@@ -1,6 +1,6 @@
 # Zoetrope
 
-A VST3 effect in the spirit of ShaperBox and Stutter Edit. Eight effects each follow a curve you draw, looping in time with the song. Twelve scenes hold a full setup of all eight, and you can switch them from the plugin, from automation, or by playing a key.
+Zoetrope is a VST3 effect and standalone app for rhythmic glitch, gating and motion. Eight effects each follow a curve you draw, looping in time with the song. Twelve scenes hold a full setup of all eight, and you can switch them from the plugin, from automation, or by playing a key.
 
 ## The effects
 
@@ -28,7 +28,7 @@ There are three factory banks: Glitch reel, Motion and Transitions. Save and Loa
 
 ## Install
 
-Run `dist\Zoetrope-<version>-Setup.exe`. It asks whether to install for all users or just you:
+Run `dist\Zoetrope-Setup.exe`. It asks whether to install for all users or just you:
 
 - **All users** (needs admin) puts the VST3 in `C:\Program Files\Common Files\VST3`, where FL Studio already looks.
 - **Just me** puts it in `%LOCALAPPDATA%\Programs\Common\VST3`. Add that folder to FL Studio's plugin search paths.
@@ -50,4 +50,8 @@ The first build downloads JUCE 9.0.2, unless the workspace's shared checkout at 
 
 ## Licence
 
-The fonts are Bricolage Grotesque, under the SIL Open Font License (`assets/fonts/OFL.txt`). JUCE is used under the AGPLv3.
+Zoetrope's source code is under the [MIT license](LICENSE). It builds with JUCE under the AGPLv3, so the built plugin, app and installer are distributed under the [AGPLv3](installer/AGPL-3.0.txt). If you want to ship a closed-source build, you need your own [JUCE license](https://juce.com/get-juce/).
+
+The fonts are Bricolage Grotesque, under the SIL Open Font License (`assets/fonts/OFL.txt`).
+
+VST is a registered trademark of Steinberg Media Technologies GmbH.

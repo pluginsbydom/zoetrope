@@ -32,4 +32,4 @@ if (-not $iscc) { throw 'Inno Setup was not found. Install it from https://jrsof
 
 & $iscc /Q "/DAppVersion=$version" "/DArtefacts=$artefacts" (Join-Path $projectRoot 'installer\Zoetrope.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
-Write-Host "Installer: $projectRoot\dist\Zoetrope-$version-Setup.exe"
+Write-Host "Installer: $projectRoot\dist\Zoetrope-Setup.exe"
