@@ -1,4 +1,4 @@
-# Draws the installer's wizard panel, header badge and icon in Zoetrope's palette.
+# Draws the installer's wizard panel, header badge and icon, and the plugin's assets\icon.png, in Zoetrope's palette.
 # Run it after changing the look; its PNG and ICO output is committed next to it.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -131,6 +131,13 @@ foreach ($scale in 1.0, 1.25, 1.5, 1.75, 2.0) {
     $bmp.Save((Join-Path $here "badge-$([int]($scale * 100)).png"), [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose(); $bmp.Dispose()
 }
+
+# The plugin's own icon, which JUCE turns into the standalone app's and the VST3 bundle's icon.
+$bmp, $g = New-Canvas 1024 1024
+$g.Clear([System.Drawing.Color]::Transparent)
+Draw-Drum $g 1024
+$bmp.Save((Join-Path (Split-Path -Parent $here) 'assets\icon.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+$g.Dispose(); $bmp.Dispose()
 
 # Icon with PNG frames, which Windows reads from Vista on.
 $frames = foreach ($size in 256, 64, 48, 32, 16) {

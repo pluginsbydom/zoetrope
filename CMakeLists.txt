@@ -52,6 +52,7 @@ juce_add_plugin(Zoetrope
     VST3_CATEGORIES Fx Modulation
     PRODUCT_NAME "Zoetrope"
     DESCRIPTION "Curve-drawn stutter and multi-effect"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
