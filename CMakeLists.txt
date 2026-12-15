@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 
+# One build for Apple Silicon and Intel Macs. Ignored on Windows.
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
+set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "")
+
 project(Zoetrope VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)

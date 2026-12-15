@@ -1,0 +1,51 @@
+# Builds and tests. Never publishes anything.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-windows:
+    # Visual Studio 2022; newer images have moved on.
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test
+        run: ./scripts/build.ps1
+
+  test-macos:
+    # Apple Silicon. The build also runs on Intel Macs.
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build, test, and make the installer
+        run: ./scripts/build-installer.sh
+      - name: Install it and try the result
+        run: |
+          sudo installer -pkg installer/build/out/Zoetrope-macOS.pkg -target /
+          for bundle in /Applications/Zoetrope.app /Library/Audio/Plug-Ins/VST3/Zoetrope.vst3; do
+            codesign --verify --deep --strict "$bundle"
+          done
+          archs=$(lipo -archs /Library/Audio/Plug-Ins/VST3/Zoetrope.vst3/Contents/MacOS/Zoetrope)
+          [[ $archs == *arm64* && $archs == *x86_64* ]] || { echo "Not universal: $archs"; exit 1; }
+          ls "/Library/Application Support/Plugins by Dom/Zoetrope/licenses/JUCE/LICENSE.md"
+          curl -fsSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          pluginval.app/Contents/MacOS/pluginval --strictness-level 8 --validate-in-process --skip-gui-tests \
+            --output-dir pluginval-log /Library/Audio/Plug-Ins/VST3/Zoetrope.vst3

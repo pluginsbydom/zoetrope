@@ -1,0 +1,4 @@
+#!/bin/bash
+# Files that a newer version no longer has must not stay behind.
+set -e
+rm -rf "/Library/Application Support/Plugins by Dom/Zoetrope/licenses"

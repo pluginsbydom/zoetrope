@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Filled in by scripts/build-installer.sh. -->
+<installer-gui-script minSpecVersion="2">
+    <title>Zoetrope</title>
+    <readme file="LICENSING.txt" mime-type="text/plain"/>
+    <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check>
+        <allowed-os-versions><os-version min="11.0"/></allowed-os-versions>
+    </volume-check>
+    <choices-outline><line choice="all"/></choices-outline>
+    <choice id="all" title="Zoetrope">
+        <pkg-ref id="com.pluginsbydom.zoetrope.app"/>
+        <pkg-ref id="com.pluginsbydom.zoetrope.vst3"/>
+        <pkg-ref id="com.pluginsbydom.zoetrope.support"/>
+    </choice>
+    <pkg-ref id="com.pluginsbydom.zoetrope.app" version="@VERSION@">app.pkg</pkg-ref>
+    <pkg-ref id="com.pluginsbydom.zoetrope.vst3" version="@VERSION@">vst3.pkg</pkg-ref>
+    <pkg-ref id="com.pluginsbydom.zoetrope.support" version="@VERSION@">support.pkg</pkg-ref>
+</installer-gui-script>
