@@ -1,7 +1,6 @@
 #include "../src/PluginProcessor.h"
 #include <cmath>
 #include <iostream>
-#include <windows.h>
 
 using namespace zoe;
 
