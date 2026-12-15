@@ -20,7 +20,7 @@ Every lane also has a rate (1/32 to 4 bars), a smoothing time, a frequency band 
 ## Scenes and keys
 
 - **Always on.** The selected scene plays all the time. Automate the Scene parameter to switch scenes.
-- **Keys.** Sound passes through untouched until a key is held. C plays scene 1, C# scene 2, and so on up to B for scene 12, in any octave. In FL Studio, route a MIDI channel to the plugin's MIDI input port.
+- **Keys.** Sound passes through untouched until a key is held. C plays scene 1, C# scene 2, and so on up to B for scene 12, in any octave. In your DAW, route a MIDI track to the plugin's MIDI input.
 - **Start on** waits for the next 1/16, 1/8, 1/4 or bar before a key or scene change starts. **Restart** makes a key start every curve from its beginning.
 - To hear a scene, hold its frame in the reel at the bottom.
 
@@ -30,10 +30,10 @@ There are three factory banks: Glitch reel, Motion and Transitions. Save and Loa
 
 Run `dist\Zoetrope-Setup.exe`. It asks whether to install for all users or just you:
 
-- **All users** (needs admin) puts the VST3 in `C:\Program Files\Common Files\VST3`, where FL Studio already looks.
-- **Just me** puts it in `%LOCALAPPDATA%\Programs\Common\VST3`. Add that folder to FL Studio's plugin search paths.
+- **All users** (needs admin) puts the VST3 in `C:\Program Files\Common Files\VST3`, where DAWs already look.
+- **Just me** puts it in `%LOCALAPPDATA%\Programs\Common\VST3`. Add that folder to your DAW's plugin search paths.
 
-The standalone app is optional. Then, in FL Studio, open Options > Manage plugins and click Find installed plugins. Uninstall from Windows Settings > Apps.
+The standalone app is optional. Then rescan plugins in your DAW. Uninstall from Windows Settings > Apps.
 
 `scripts\make-installer.ps1` builds, tests and packages a new installer. It needs Inno Setup 6.6 or later, either installed or in the workspace's `..\.tools\innosetup7`. `installer\make-art.ps1` redraws the wizard art.
 
