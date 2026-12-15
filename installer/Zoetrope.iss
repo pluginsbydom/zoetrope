@@ -52,7 +52,7 @@ Name: "plugin"; Description: "VST3 plugin only"
 Name: "custom"; Description: "Custom"; Flags: iscustom
 
 [Components]
-Name: "vst3"; Description: "VST3 plugin (for FL Studio and other hosts)"; Types: full plugin custom; Flags: fixed
+Name: "vst3"; Description: "VST3 plugin (for your DAW)"; Types: full plugin custom; Flags: fixed
 Name: "standalone"; Description: "Standalone app (plays your audio input through Zoetrope)"; Types: full
 
 [Tasks]
@@ -94,12 +94,12 @@ begin
   if IsAdminInstallMode then
     WizardForm.FinishedLabel.Caption :=
       'Zoetrope is installed in ' + Folder + '.' + #13#10#13#10 +
-      'In FL Studio, open Options > Manage plugins and click Find installed plugins. ' +
-      'Zoetrope then appears under Effects.'
+      'Rescan plugins in your DAW. ' +
+      'Zoetrope then appears with your effects.'
   else
     WizardForm.FinishedLabel.Caption :=
       'Zoetrope is installed for you only, in ' + Folder + '.' + #13#10#13#10 +
-      'FL Studio does not look in this folder by default. In Options > Manage plugins, ' +
-      'add it to the plugin search paths, then click Find installed plugins.';
+      'Rescan plugins in your DAW. Some DAWs do not look in this folder by default: ' +
+      'if the plugin is missing, add the folder to your plugin search paths and rescan.';
   WizardForm.AdjustLabelHeight(WizardForm.FinishedLabel);
 end;
