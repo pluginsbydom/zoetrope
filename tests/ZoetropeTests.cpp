@@ -1,6 +1,11 @@
 #include "../src/PluginProcessor.h"
 #include <cmath>
 #include <iostream>
+#if JUCE_WINDOWS
+ #include <windows.h>
+#else
+ #include <pthread.h>
+#endif
 
 using namespace zoe;
 
@@ -484,9 +489,14 @@ void testSmallStack()
             second.setStateInformation (state.getData(), static_cast<int> (state.getSize()));
             finished = second.document.snapshot()->scenes[3].lanes[0].on != factoryBanks().front().bank.scenes[3].lanes[0].on;
         }
+#if JUCE_WINDOWS
         static DWORD WINAPI entry (void* self) { static_cast<Life*> (self)->run(); return 0; }
+#else
+        static void* entry (void* self) { static_cast<Life*> (self)->run(); return nullptr; }
+#endif
     } life;
     // juce::Thread and std::thread only set how much stack is committed. This reserves 128 KB in all.
+#if JUCE_WINDOWS
     const auto thread = CreateThread (nullptr, 128 * 1024, &Life::entry, &life, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
     const auto ended = thread != nullptr && WaitForSingleObject (thread, 20000) == WAIT_OBJECT_0;
     DWORD code = 1;
@@ -495,6 +505,17 @@ void testSmallStack()
         GetExitCodeThread (thread, &code);
         CloseHandle (thread);
     }
+#else
+    pthread_attr_t attributes;
+    pthread_attr_init (&attributes);
+    pthread_attr_setstacksize (&attributes, 128 * 1024);
+    pthread_t thread;
+    const auto ended = pthread_create (&thread, &attributes, &Life::entry, &life) == 0;
+    pthread_attr_destroy (&attributes);
+    if (ended)
+        pthread_join (thread, nullptr);
+    const int code = 0;
+#endif
     check (ended && code == 0 && life.finished, "a processor lives, saves and reloads on a 128 KB stack, smaller than one bank");
 }
 
