@@ -106,3 +106,4 @@ jobs:
           NOTES
           gh release create "v$VERSION" Zoetrope-Setup.exe Zoetrope-Setup.exe.sha256 Zoetrope-macOS.pkg Zoetrope-macOS.pkg.sha256 --repo "$GITHUB_REPOSITORY" \
             --draft --target "$GITHUB_SHA" --title "Zoetrope $VERSION" --notes-file notes.md --generate-notes
+
